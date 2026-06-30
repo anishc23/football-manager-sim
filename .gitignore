@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+football_manager.db
+.DS_Store
+*.egg-info/
+.env

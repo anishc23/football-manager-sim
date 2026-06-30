@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - {{ club.name }}{% endblock %}
+{% block mobile_title %}{{ club.name }}{% endblock %}
+
+{% block header %}
+<h1>{{ club.name }}</h1>
+<div style="display:flex; gap:10px;">
+  <button class="btn btn-gold" onclick="window.location.href='/switch-club'">Switch Club</button>
+  <button class="btn btn-danger" onclick="confirmNewGame()">New Game</button>
+</div>
+<script>
+function confirmNewGame() {
+    if (confirm('Start completely fresh? This will reset ALL match results, transfers and standings. Are you sure?')) {
+        window.location.href = '/new-game';
+    }
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+  <div class="stat-box">
+    <div class="stat-label">Next Fixture</div>
+    {% if next_fixture %}
+      {% if next_fixture.home_club_id == club.id %}
+        <div class="stat-value" style="font-size:1.2rem;">{{ next_fixture.away_club.name }}</div>
+        <div class="text-muted" style="font-size:0.82rem;">Home · {{ next_fixture.match_date.strftime('%b %d') }}</div>
+      {% else %}
+        <div class="stat-value" style="font-size:1.2rem;">{{ next_fixture.home_club.name }}</div>
+        <div class="text-muted" style="font-size:0.82rem;">Away · {{ next_fixture.match_date.strftime('%b %d') }}</div>
+      {% endif %}
+    {% else %}
+      <div class="stat-value">—</div>
+      <div class="text-muted" style="font-size:0.82rem;">Season complete</div>
+    {% endif %}
+  </div>
+  <div class="stat-box">
+    <div class="stat-label">League Position</div>
+    <div class="stat-value">{{ league_position }}</div>
+    <div class="text-muted" style="font-size:0.82rem;">{{ club.league }}</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-label">Transfer Budget</div>
+    <div class="stat-value">€{{ "{:,.0f}".format(club.transfer_budget) }}</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-label">Board Confidence</div>
+    <div class="stat-value">Stable</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Recent Form</h3>
+  {% if recent_form %}
+  <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
+    {% for result in recent_form %}
+      {% if result == 'W' %}<span class="pill pill-w">W</span>
+      {% elif result == 'D' %}<span class="pill pill-d">D</span>
+      {% else %}<span class="pill pill-l">L</span>{% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-muted">No matches played yet.</p>
+  {% endif %}
+
+  {% if next_fixture %}
+  <p style="margin-bottom:18px;">Next up: <strong>
+    {% if next_fixture.home_club_id == club.id %}
+      {{ club.name }} vs {{ next_fixture.away_club.name }}
+    {% else %}
+      {{ next_fixture.home_club.name }} vs {{ club.name }} <span class="text-muted">(Away)</span>
+    {% endif %}
+  </strong> <span class="text-muted">· {{ next_fixture.match_date.strftime('%b %d') }}</span></p>
+  <button class="btn btn-primary" onclick="window.location.href='{{ url_for('main.match_lineup', match_id=next_fixture.id) }}'">Play next match →</button>
+  {% else %}
+  <p class="text-accent" style="font-weight:700; font-size:1.1rem;">Season complete!</p>
+  <p class="text-muted">There are no upcoming matches scheduled.</p>
+  {% endif %}
+</div>
+{% endblock %}
