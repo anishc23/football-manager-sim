@@ -28,6 +28,17 @@ class Fixture(db.Model):
     match_date = db.Column(db.Date, default=date.today)
     played = db.Column(db.Boolean, default=False)
 
+    home_possession = db.Column(db.Integer)
+    away_possession = db.Column(db.Integer)
+    home_shots = db.Column(db.Integer)
+    away_shots = db.Column(db.Integer)
+    home_shots_on_target = db.Column(db.Integer)
+    away_shots_on_target = db.Column(db.Integer)
+    home_xg = db.Column(db.Float)
+    away_xg = db.Column(db.Float)
+    home_corners = db.Column(db.Integer)
+    away_corners = db.Column(db.Integer)
+
     season = db.relationship("Season", back_populates="fixtures")
     home_club = db.relationship(
         "Club", foreign_keys=[home_club_id], back_populates="home_fixtures"
