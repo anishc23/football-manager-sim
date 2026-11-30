@@ -6,3 +6,15 @@ football_manager.db
 .DS_Store
 *.egg-info/
 .env
+
+# Frontend build artifacts & dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Tooling / editor local state
+.pytest_cache/
+.claude/
+
+# Generated status reports
+football-manager-sim-status-*.pdf
