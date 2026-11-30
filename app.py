@@ -1,19 +1,105 @@
-from flask import Flask
+from flask import Flask, send_from_directory
+from flask_cors import CORS
 import os
 import webbrowser
 from threading import Timer
 from config import get_config
 from models import db
 from routes import register_routes
+from routes.api_common import err
+
+FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")
+
+
+def _init_docs(app):
+    """Attach an interactive Swagger UI at /api/docs (best-effort)."""
+    try:
+        from flasgger import Swagger
+    except ImportError:
+        return  # docs are optional; the API works without them
+    template = {
+        "swagger": "2.0",
+        "info": {
+            "title": "Football Manager Sim API",
+            "description": "A versioned REST API exposing clubs, squads, "
+                           "players, fixtures, the league table, and match "
+                           "simulation for the Football Manager Sim game.",
+            "version": "1.0.0",
+        },
+        "basePath": "/",
+        "schemes": ["http"],
+    }
+    config = {
+        "headers": [],
+        "specs": [{
+            "endpoint": "apispec",
+            "route": "/api/apispec.json",
+            "rule_filter": lambda rule: rule.rule.startswith("/api/v1"),
+            "model_filter": lambda tag: True,
+        }],
+        "static_url_path": "/flasgger_static",
+        "swagger_ui": True,
+        "specs_route": "/api/docs",
+    }
+    Swagger(app, template=template, config=config)
+
+
+def _migrate_additive_columns(app):
+    """Add columns introduced after a table already exists in a local SQLite DB.
+
+    db.create_all() only creates missing *tables*, not new columns on ones
+    that already exist. There's no Alembic here, so for a handful of nullable
+    scalar columns a tiny guarded ALTER TABLE per-column is simpler and safer
+    than requiring a full /new-game wipe every time the schema grows.
+    """
+    from sqlalchemy import text, inspect
+
+    new_columns = {
+        "fixtures": {
+            "home_possession": "INTEGER", "away_possession": "INTEGER",
+            "home_shots": "INTEGER", "away_shots": "INTEGER",
+            "home_shots_on_target": "INTEGER", "away_shots_on_target": "INTEGER",
+            "home_xg": "FLOAT", "away_xg": "FLOAT",
+            "home_corners": "INTEGER", "away_corners": "INTEGER",
+        },
+        "match_events": {
+            "team": "VARCHAR(8)",
+            "extra": "TEXT",
+        },
+        "matches": {
+            "stats_json": "TEXT",
+        },
+    }
+
+    inspector = inspect(db.engine)
+    existing_tables = set(inspector.get_table_names())
+    for table, columns in new_columns.items():
+        if table not in existing_tables:
+            continue  # table will be created fresh by db.create_all() with the column already present
+        existing_columns = {c["name"] for c in inspector.get_columns(table)}
+        for column, sql_type in columns.items():
+            if column in existing_columns:
+                continue
+            try:
+                db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}"))
+                db.session.commit()
+            except Exception as exc:  # pragma: no cover - defensive, e.g. concurrent worker race
+                db.session.rollback()
+                print(f"Migration warning: could not add {table}.{column}: {exc}")
+
 
 def create_app():
     app = Flask(__name__)
     app_config = get_config()
     app.config.from_object(app_config)
     db.init_app(app)
+    CORS(app, supports_credentials=True, origins=app.config["CORS_ORIGINS"],
+         resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}})
     register_routes(app)
+    _init_docs(app)
 
     with app.app_context():
+        _migrate_additive_columns(app)
         db.create_all()
         from models.club import Club
         if Club.query.count() == 0:
@@ -86,6 +172,25 @@ def fix_nationalities():
             fixed += 1
     db.session.commit()
     return f"Fixed {fixed} players nationality. <a href='/'>Go home</a>"
+
+
+@app.route("/", defaults={"path": ""})
+@app.route("/<path:path>")
+def serve_spa(path):
+    """Serves the built React SPA for anything not already matched by /api/*.
+
+    Werkzeug always prefers a fully-static rule (e.g. /api/v1/clubs) over this
+    generic path converter, so real API routes are matched first; this only
+    ever runs for genuinely unmatched paths — either an invalid /api/* call
+    (answered with the same JSON envelope the API uses) or a client-side SPA
+    route / static asset, which index.html + React Router take over from.
+    """
+    if path.startswith("api/"):
+        return err("Resource not found", 404)
+    candidate = os.path.join(FRONTEND_DIST, path)
+    if path and os.path.isfile(candidate):
+        return send_from_directory(FRONTEND_DIST, path)
+    return send_from_directory(FRONTEND_DIST, "index.html")
 
 
 if __name__ == "__main__":
