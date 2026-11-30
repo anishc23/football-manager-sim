@@ -1,0 +1,16 @@
+services:
+  fm-sim:
+    build: .
+    container_name: fm-sim
+    ports:
+      - "5050:5050"
+    environment:
+      - PORT=5050
+      # Store the SQLite save file in /app/instance (a dedicated dir) so the
+      # persistent volume below doesn't shadow the seed data in /app/data.
+      - DATABASE_URL=sqlite:////app/instance/football_manager.db
+    volumes:
+      - fm-data:/app/instance
+
+volumes:
+  fm-data:
