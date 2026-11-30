@@ -216,4 +216,10 @@ alongside a frontend type-check/build job and a Docker build+smoke-test job.
 
 ## License
 
-This project was built for educational purposes. Club and player names are used for non-commercial, illustrative use only.
+The source code is released under the [MIT License](LICENSE).
+
+The licence covers the code only. The club, league, and player names in `data/`
+are real-world references used for non-commercial, illustrative purposes in an
+educational project; they are not the author's to license, and no affiliation
+with or endorsement by any club, league, or governing body is implied. Any
+trademarks remain the property of their respective owners.
