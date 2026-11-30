@@ -10,6 +10,14 @@ class Config:
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    # Origins allowed to hit /api/v1 with credentials (cookies). Only matters
+    # for local dev where a separate frontend dev server (e.g. Vite on 5173)
+    # calls this Flask app directly cross-origin; in production the frontend
+    # is served same-origin by Flask, so CORS doesn't come into play there.
+    CORS_ORIGINS = os.environ.get(
+        "CORS_ORIGINS", "http://localhost:5173"
+    ).split(",")
+
 
 class DevelopmentConfig(Config):
     DEBUG = True
